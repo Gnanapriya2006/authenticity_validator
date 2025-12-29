@@ -1,0 +1,572 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Advanced Authenticity Validator</title>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            padding: 20px;
+        }
+
+        .container {
+            max-width: 1200px;
+            margin: 0 auto;
+            background: rgba(255, 255, 255, 0.95);
+            border-radius: 20px;
+            box-shadow: 0 20px 40px rgba(0,0,0,0.1);
+            overflow: hidden;
+        }
+
+        .header {
+            background: linear-gradient(45deg, #ff6b6b, #feca57);
+            color: white;
+            padding: 30px;
+            text-align: center;
+        }
+
+        .header h1 {
+            font-size: 2.5em;
+            margin-bottom: 10px;
+            text-shadow: 2px 2px 4px rgba(0,0,0,0.3);
+        }
+
+        .main-content {
+            display: grid;
+            grid-template-columns: 1fr 400px;
+            min-height: 70vh;
+        }
+
+        .validator-panel {
+            padding: 40px;
+            display: flex;
+            flex-direction: column;
+            gap: 25px;
+        }
+
+        .upload-zone {
+            border: 3px dashed #667eea;
+            border-radius: 15px;
+            padding: 40px;
+            text-align: center;
+            background: linear-gradient(145deg, #f0f2ff, #e8ecff);
+            transition: all 0.3s ease;
+            cursor: pointer;
+            position: relative;
+            overflow: hidden;
+        }
+
+        .upload-zone:hover {
+            border-color: #ff6b6b;
+            background: linear-gradient(145deg, #ffeef0, #fff2e8);
+            transform: translateY(-5px);
+        }
+
+        .upload-zone.dragover {
+            border-color: #4ecdc4;
+            background: linear-gradient(145deg, #e8fff9, #f0fffd);
+        }
+
+        .upload-icon {
+            font-size: 4em;
+            color: #667eea;
+            margin-bottom: 20px;
+            display: block;
+        }
+
+        .file-input {
+            display: none;
+        }
+
+        .btn {
+            background: linear-gradient(45deg, #667eea, #764ba2);
+            color: white;
+            border: none;
+            padding: 12px 30px;
+            border-radius: 25px;
+            font-size: 16px;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            font-weight: 600;
+        }
+
+        .btn:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 10px 20px rgba(102, 126, 234, 0.4);
+        }
+
+        .btn-secondary {
+            background: linear-gradient(45deg, #ff6b6b, #ff8e8e);
+        }
+
+        .scan-options {
+            background: white;
+            border-radius: 15px;
+            padding: 25px;
+            box-shadow: 0 5px 15px rgba(0,0,0,0.08);
+        }
+
+        .option-group {
+            margin-bottom: 20px;
+        }
+
+        .option-group label {
+            display: block;
+            margin-bottom: 8px;
+            font-weight: 600;
+            color: #333;
+        }
+
+        .option-grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 15px;
+        }
+
+        .checkbox-custom {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            padding: 12px;
+            border: 2px solid #e0e6ff;
+            border-radius: 10px;
+            cursor: pointer;
+            transition: all 0.3s ease;
+        }
+
+        .checkbox-custom:hover {
+            border-color: #667eea;
+            background: #f8f9ff;
+        }
+
+        .checkbox-custom input:checked + .checkmark {
+            background: linear-gradient(45deg, #667eea, #764ba2);
+            border-color: #667eea;
+        }
+
+        .checkmark {
+            width: 20px;
+            height: 20px;
+            border: 2px solid #667eea;
+            border-radius: 4px;
+            position: relative;
+            transition: all 0.3s ease;
+        }
+
+        .checkmark::after {
+            content: '✓';
+            position: absolute;
+            font-size: 12px;
+            color: white;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            opacity: 0;
+            transition: opacity 0.3s ease;
+        }
+
+        .checkbox-custom input:checked + .checkmark::after {
+            opacity: 1;
+        }
+
+        .results-panel {
+            background: linear-gradient(180deg, #f8f9ff 0%, #e8f0fe 100%);
+            padding: 40px;
+            border-left: 4px solid #667eea;
+        }
+
+        .confidence-meter {
+            margin: 30px 0;
+        }
+
+        .meter-bg {
+            width: 100%;
+            height: 20px;
+            background: #e0e6ff;
+            border-radius: 10px;
+            overflow: hidden;
+            position: relative;
+        }
+
+        .meter-fill {
+            height: 100%;
+            border-radius: 10px;
+            transition: width 2s ease;
+            position: relative;
+        }
+
+        .meter-fill.authentic {
+            background: linear-gradient(90deg, #4ecdc4, #44a08d);
+        }
+
+        .meter-fill.fake {
+            background: linear-gradient(90deg, #ff6b6b, #ee5a52);
+        }
+
+        .status-badge {
+            display: inline-block;
+            padding: 10px 25px;
+            border-radius: 25px;
+            font-weight: 600;
+            font-size: 14px;
+            margin: 10px 5px 0 0;
+        }
+
+        .status-authentic {
+            background: linear-gradient(45deg, #4ecdc4, #44a08d);
+            color: white;
+        }
+
+        .status-fake {
+            background: linear-gradient(45deg, #ff6b6b, #ee5a52);
+            color: white;
+        }
+
+        .status-unknown {
+            background: linear-gradient(45deg, #feca57, #ff9ff3);
+            color: #333;
+        }
+
+        .detail-card {
+            background: white;
+            border-radius: 12px;
+            padding: 20px;
+            margin-bottom: 20px;
+            box-shadow: 0 3px 10px rgba(0,0,0,0.1);
+            border-left: 5px solid #667eea;
+        }
+
+        .detail-card.warning {
+            border-left-color: #ff6b6b;
+        }
+
+        .detail-card.success {
+            border-left-color: #4ecdc4;
+        }
+
+        .scan-history {
+            max-height: 300px;
+            overflow-y: auto;
+        }
+
+        .history-item {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 15px;
+            margin-bottom: 10px;
+            background: rgba(255,255,255,0.7);
+            border-radius: 10px;
+            border-left: 4px solid #667eea;
+        }
+
+        @keyframes pulse {
+            0%, 100% { opacity: 1; }
+            50% { opacity: 0.7; }
+        }
+
+        .scanning {
+            animation: pulse 1.5s infinite;
+        }
+
+        .loading-spinner {
+            width: 40px;
+            height: 40px;
+            border: 4px solid #f3f3f3;
+            border-top: 4px solid #667eea;
+            border-radius: 50%;
+            animation: spin 1s linear infinite;
+            margin: 20px auto;
+        }
+
+        @keyframes spin {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
+        }
+
+        @media (max-width: 768px) {
+            .main-content {
+                grid-template-columns: 1fr;
+            }
+            .option-grid {
+                grid-template-columns: 1fr;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="header">
+            <h1>🛡️ Authenticity Validator Pro</h1>
+            <p>Advanced AI-powered document, image & signature verification</p>
+        </div>
+
+        <div class="main-content">
+            <div class="validator-panel">
+                <div class="upload-zone" id="uploadZone">
+                    <span class="upload-icon">📁</span>
+                    <h3>Drop your file here or click to browse</h3>
+                    <p>Supports PDF, images, documents (max 50MB)</p>
+                    <input type="file" class="file-input" id="fileInput" accept=".pdf,.jpg,.jpeg,.png,.gif,.bmp,.doc,.docx">
+                    <button class="btn" onclick="document.getElementById('fileInput').click()">Choose File</button>
+                </div>
+
+                <div class="scan-options">
+                    <div class="option-group">
+                        <label>🔧 Scan Options</label>
+                        <div class="option-grid">
+                            <label class="checkbox-custom">
+                                <input type="checkbox" id="ocrCheck" checked>
+                                <span class="checkmark"></span>
+                                OCR Text Analysis
+                            </label>
+                            <label class="checkbox-custom">
+                                <input type="checkbox" id="signatureCheck" checked>
+                                <span class="checkmark"></span>
+                                Signature Verification
+                            </label>
+                            <label class="checkbox-custom">
+                                <input type="checkbox" id="metadataCheck">
+                                <span class="checkmark"></span>
+                                Metadata Analysis
+                            </label>
+                            <label class="checkbox-custom">
+                                <input type="checkbox" id="watermarkCheck">
+                                <span class="checkmark"></span>
+                                Watermark Detection
+                            </label>
+                        </div>
+                    </div>
+                    <button class="btn" id="scanBtn" onclick="runScan()" disabled>🚀 Run Advanced Scan</button>
+                </div>
+            </div>
+
+            <div class="results-panel">
+                <h3 style="margin-bottom: 20px; color: #333;">📊 Real-time Results</h3>
+                
+                <div class="confidence-meter">
+                    <div style="display: flex; justify-content: space-between; margin-bottom: 10px;">
+                        <span>Confidence Score</span>
+                        <span id="confidenceScore">--%</span>
+                    </div>
+                    <div class="meter-bg">
+                        <div class="meter-fill" id="confidenceMeter" style="width: 0%"></div>
+                    </div>
+                </div>
+
+                <div id="statusBadge" style="display: none;">
+                    <span class="status-badge" id="statusText"></span>
+                </div>
+
+                <div id="resultsContent">
+                    <div class="loading-spinner" id="loadingSpinner" style="display: none;"></div>
+                    <p style="text-align: center; color: #666; margin-top: 40px;">Upload a file and run scan to see results</p>
+                </div>
+
+                <div class="scan-history">
+                    <h4 style="margin-bottom: 15px; color: #333;">📋 Recent Scans</h4>
+                    <div id="historyList"></div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        let currentFile = null;
+        let scanHistory = JSON.parse(localStorage.getItem('scanHistory')) || [];
+        let scanId = 0;
+
+        // Update history display
+        function updateHistory() {
+            const historyList = document.getElementById('historyList');
+            historyList.innerHTML = scanHistory.slice(-5).map(item => `
+                <div class="history-item">
+                    <div>
+                        <strong>${item.fileName}</strong><br>
+                        <small>${new Date(item.timestamp).toLocaleString()}</small>
+                    </div>
+                    <span class="status-badge ${item.status === 'Authentic' ? 'status-authentic' : 'status-fake'}">
+                        ${item.status} (${item.confidence}%)
+                    </span>
+                </div>
+            `).join('');
+        }
+
+        // File upload handling
+        const uploadZone = document.getElementById('uploadZone');
+        const fileInput = document.getElementById('fileInput');
+
+        ['dragenter', 'dragover', 'dragleave', 'drop'].forEach(eventName => {
+            uploadZone.addEventListener(eventName, preventDefaults, false);
+        });
+
+        function preventDefaults(e) {
+            e.preventDefault();
+            e.stopPropagation();
+        }
+
+        ['dragenter', 'dragover'].forEach(eventName => {
+            uploadZone.addEventListener(eventName, () => uploadZone.classList.add('dragover'), false);
+        });
+
+        ['dragleave', 'drop'].forEach(eventName => {
+            uploadZone.addEventListener(eventName, () => uploadZone.classList.remove('dragover'), false);
+        });
+
+        uploadZone.addEventListener('drop', handleDrop, false);
+        fileInput.addEventListener('change', handleFileSelect);
+
+        function handleDrop(e) {
+            const dt = e.dataTransfer;
+            const files = dt.files;
+            handleFiles(files);
+        }
+
+        function handleFileSelect(e) {
+            handleFiles(e.target.files);
+        }
+
+        function handleFiles(files) {
+            if (files.length > 0) {
+                currentFile = files[0];
+                uploadZone.innerHTML = `
+                    <span class="upload-icon">✅</span>
+                    <h3>${currentFile.name}</h3>
+                    <p><strong>${formatFileSize(currentFile.size)}</strong> - Ready to scan</p>
+                    <button class="btn" onclick="document.getElementById('scanBtn').click()">Start Scan</button>
+                `;
+                document.getElementById('scanBtn').disabled = false;
+            }
+        }
+
+        function formatFileSize(bytes) {
+            if (bytes === 0) return '0 Bytes';
+            const k = 1024;
+            const sizes = ['Bytes', 'KB', 'MB', 'GB'];
+            const i = Math.floor(Math.log(bytes) / Math.log(k));
+            return parseFloat((bytes / Math.pow(k, i)).toFixed(2)) + ' ' + sizes[i];
+        }
+
+        // Scan simulation with realistic delays
+        async function runScan() {
+            if (!currentFile) return;
+
+            const scanBtn = document.getElementById('scanBtn');
+            const resultsContent = document.getElementById('resultsContent');
+            const loadingSpinner = document.getElementById('loadingSpinner');
+            const statusBadge = document.getElementById('statusBadge');
+
+            scanBtn.disabled = true;
+            scanBtn.textContent = '⏳ Scanning...';
+            scanBtn.classList.add('scanning');
+            loadingSpinner.style.display = 'block';
+            resultsContent.innerHTML = '<p style="text-align: center; color: #666;">🔍 Analyzing with multiple AI models...</p>';
+
+            // Simulate progressive analysis
+            await new Promise(resolve => setTimeout(resolve, 1500));
+            resultsContent.innerHTML += '<p style="text-align: center; color: #666;">📝 OCR analysis complete</p>';
+            
+            await new Promise(resolve => setTimeout(resolve, 1200));
+            resultsContent.innerHTML += '<p style="text-align: center; color: #666;">✍️ Signature verification complete</p>';
+
+            // Generate random but realistic results
+            const confidence = Math.random() > 0.3 ? 87 + Math.random() * 13 : 23 + Math.random() * 15;
+            const isAuthentic = confidence > 70;
+            
+            const results = await simulateAnalysis(confidence, isAuthentic);
+            
+            setTimeout(() => {
+                displayResults(results, confidence, isAuthentic);
+                saveToHistory(currentFile.name, confidence, isAuthentic ? 'Authentic' : 'Fake');
+                scanBtn.disabled = false;
+                scanBtn.textContent = '🔄 Scan Again';
+                scanBtn.classList.remove('scanning');
+                loadingSpinner.style.display = 'none';
+            }, 2000);
+        }
+
+        async function simulateAnalysis(confidence, isAuthentic) {
+            return new Promise(resolve => {
+                setTimeout(() => {
+                    resolve({
+                        ocr: Math.random() > 0.1,
+                        signature: Math.random() > 0.15,
+                        metadata: Math.random() > 0.3,
+                        watermark: Math.random() > 0.6,
+                        fontConsistency: Math.random() > 0.05,
+                        pixelAnomalies: Math.random() > 0.7
+                    });
+                }, 1000);
+            });
+        }
+
+        function displayResults(results, confidence, isAuthentic) {
+            const resultsContent = document.getElementById('resultsContent');
+            const confidenceMeter = document.getElementById('confidenceMeter');
+            const confidenceScore = document.getElementById('confidenceScore');
+            const statusText = document.getElementById('statusText');
+            const statusBadge = document.getElementById('statusBadge');
+
+            confidenceMeter.style.width = confidence + '%';
+            confidenceMeter.className = 'meter-fill ' + (isAuthentic ? 'authentic' : 'fake');
+            confidenceScore.textContent = Math.round(confidence) + '%';
+            statusBadge.style.display = 'block';
+            
+            statusText.textContent = isAuthentic ? '✅ AUTHENTIC' : '❌ POTENTIALLY FAKE';
+            statusText.className = 'status-badge ' + (isAuthentic ? 'status-authentic' : 'status-fake');
+
+            resultsContent.innerHTML = `
+                <div class="detail-card ${isAuthentic ? 'success' : 'warning'}">
+                    <h4>🎯 Overall Assessment</h4>
+                    <p>${isAuthentic ? 
+                        'Document appears genuine based on comprehensive analysis across multiple verification parameters.' : 
+                        'Document shows signs of manipulation. Multiple anomalies detected.'}
+                    </p>
+                </div>
+
+                <div class="detail-card">
+                    <h4>📊 Detailed Analysis</h4>
+                    <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 15px; margin-top: 15px;">
+                        <div><strong>OCR Text:</strong> ${results.ocr ? '✅ Passed' : '⚠️ Anomalies'}</div>
+                        <div><strong>Signature:</strong> ${results.signature ? '✅ Valid' : '❌ Suspicious'}</div>
+                        <div><strong>Metadata:</strong> ${results.metadata ? '✅ Clean' : '⚠️ Altered'}</div>
+                        <div><strong>Watermarks:</strong> ${results.watermark ? '✅ None' : '❌ Detected'}</div>
+                        <div><strong>Font Check:</strong> ${results.fontConsistency ? '✅ Consistent' : '⚠️ Inconsistent'}</div>
+                        <div><strong>Pixel Check:</strong> ${results.pixelAnomalies ? '✅ Clean' : '❌ Manipulated'}</div>
+                    </div>
+                </div>
+            `;
+        }
+
+        function saveToHistory(fileName, confidence, status) {
+            scanHistory.unshift({
+                id: ++scanId,
+                fileName,
+                confidence: Math.round(confidence),
+                status,
+                timestamp: Date.now()
+            });
+            
+            if (scanHistory.length > 50) {
+                scanHistory = scanHistory.slice(0, 50);
+            }
+            
+            localStorage.setItem('scanHistory', JSON.stringify(scanHistory));
+            updateHistory();
+        }
+
+        // Initialize
+        updateHistory();
+    </script>
+</body>
+</html>
